@@ -5,12 +5,11 @@ import {
 	linkUserToProject,
 	testDb,
 } from '@n8n/backend-test-utils';
+import { clearMcpServerTables, createMcpServer } from '@n8n/backend-module-mcp-servers/testing';
 import { EventService, PostHogClient } from '@n8n/backend-services';
-import { McpServer } from '@n8n/backend-module-mcp-servers';
 import type { Project, User } from '@n8n/db';
 import { WorkflowPublishedVersionRepository, WorkflowRepository } from '@n8n/db';
 import { Container } from '@n8n/di';
-import { DataSource } from '@n8n/typeorm';
 import type { INode } from 'n8n-workflow';
 import { v7 as uuidv7 } from 'uuid';
 import type { MockInstance } from 'vitest';
@@ -66,15 +65,13 @@ function answer(value: object) {
 /** A server with one tool from the workflow "Campaign numbers", with the default text. */
 async function setup() {
 	const serverId = uuidv7();
-	await Container.get(DataSource)
-		.getRepository(McpServer)
-		.insert({
-			id: serverId,
-			projectId: project.id,
-			name: 'Marketing tools',
-			slug: `marketing-tools-${serverId.slice(-8)}`,
-			description: '',
-		});
+	await createMcpServer({
+		id: serverId,
+		projectId: project.id,
+		name: 'Marketing tools',
+		slug: `marketing-tools-${serverId.slice(-8)}`,
+		description: '',
+	});
 	const workflow = await createActiveWorkflow(
 		{
 			name: 'Campaign numbers',
@@ -104,7 +101,8 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-	await testDb.truncate(['McpServerTool', 'McpServer', 'WorkflowEntity', 'SharedWorkflow']);
+	await clearMcpServerTables();
+	await testDb.truncate(['WorkflowEntity', 'SharedWorkflow']);
 	project = await createTeamProject('Marketing');
 	await linkUserToProject(editor, project, 'project:editor');
 	await linkUserToProject(viewer, project, 'project:viewer');
@@ -225,6 +223,31 @@ describe('POST /projects/:projectId/mcp-servers/:serverId/tools/:toolId/draft', 
 		]);
 	});
 
+	it('returns a drafted field without saving when persist is false', async () => {
+		const { serverId, tool, draftUrl } = await setup();
+		answer({ toolName: 'get_campaign_kpis' });
+
+		const response = await testServer
+			.authAgentFor(editor)
+			.post(draftUrl)
+			.send({ field: 'toolName', persist: false })
+			.expect(200);
+
+		expect(response.body.data).toMatchObject({
+			status: 'drafted',
+			tool: {
+				toolName: 'get_campaign_kpis',
+				description: tool.description,
+			},
+		});
+		const server = await testServer.authAgentFor(editor).get(base(serverId)).expect(200);
+		expect(server.body.data.tools[0]).toMatchObject({
+			toolName: tool.toolName,
+			description: tool.description,
+			draftSource: 'defaults',
+		});
+	});
+
 	it('keeps the default text without the Assistant, and makes no model call', async () => {
 		const { tool, draftUrl } = await setup();
 		isAvailable.mockResolvedValue(false);
@@ -323,6 +346,79 @@ describe('POST /projects/:projectId/mcp-servers/:serverId/tools/:toolId/draft', 
 			draftSource: 'defaults',
 			brokenReason: 'not_published',
 		});
+	});
+
+	it('saves the drafted input descriptions of the first draft, and GET of the tool returns them', async () => {
+		const { tool, serverId, draftUrl } = await setup();
+		answer({
+			toolName: 'get_campaign_numbers',
+			description: 'Returns the numbers.',
+			inputDescriptions: { campaign_id: 'The ID of the campaign.', days: '' },
+		});
+
+		const response = await testServer.authAgentFor(editor).post(draftUrl).send({}).expect(200);
+
+		// A broken input description does not fail the draft.
+		expect(response.body.data).toMatchObject({
+			status: 'drafted',
+			tool: { toolName: 'get_campaign_numbers' },
+			inputDescriptions: { campaign_id: 'The ID of the campaign.' },
+		});
+		const [, prompt] = draft.mock.calls[0];
+		expect(prompt).toContain('"inputDescriptions"');
+		const detail = await testServer
+			.authAgentFor(editor)
+			.get(`${base(serverId)}/tools/${tool.id}`)
+			.expect(200);
+		expect(detail.body.data.inputs).toEqual([
+			{
+				name: 'campaign_id',
+				type: 'string',
+				description: 'The ID of the campaign.',
+				required: false,
+			},
+			{ name: 'days', type: 'number', description: '', required: false },
+		]);
+	});
+
+	it('returns the draft of one input description without saving it', async () => {
+		const { tool, serverId, draftUrl } = await setup();
+		answer({ inputDescription: 'The number of days, from 1 to 90.' });
+
+		const response = await testServer
+			.authAgentFor(editor)
+			.post(draftUrl)
+			.send({ field: 'inputDescription', inputName: 'days', persist: false })
+			.expect(200);
+
+		expect(response.body.data).toMatchObject({
+			status: 'drafted',
+			tool: { toolName: tool.toolName, description: tool.description },
+			inputDescriptions: { days: 'The number of days, from 1 to 90.' },
+		});
+		const detail = await testServer
+			.authAgentFor(editor)
+			.get(`${base(serverId)}/tools/${tool.id}`)
+			.expect(200);
+		expect(detail.body.data.inputs).toContainEqual({
+			name: 'days',
+			type: 'number',
+			description: '',
+			required: false,
+		});
+	});
+
+	it.each([
+		['without an input name', { field: 'inputDescription' }],
+		[
+			'for an input that the trigger does not declare',
+			{ field: 'inputDescription', inputName: 'nope' },
+		],
+	])('refuses the draft of an input description %s', async (_case, body) => {
+		const { draftUrl } = await setup();
+
+		await testServer.authAgentFor(editor).post(draftUrl).send(body).expect(400);
+		expect(draft).not.toHaveBeenCalled();
 	});
 
 	it('refuses an unknown field', async () => {

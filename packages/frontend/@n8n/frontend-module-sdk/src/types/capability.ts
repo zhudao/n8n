@@ -1,6 +1,7 @@
 import type {
 	CreateCredentialDto,
 	EnvironmentsVersion,
+	InstanceAiPrefillPayload,
 	SelfHealingResultDetail,
 } from '@n8n/api-types';
 import type { Scope } from '@n8n/permissions';
@@ -221,6 +222,18 @@ export interface TagNames {
 	load(): Promise<void>;
 	/** Reads reactive state. `undefined` when the tag is unknown or not loaded. */
 	nameOf(id: string): string | undefined;
+}
+
+export interface McpServerAssistantHandoff {
+	/** Whether the Assistant is ready to open a thread on a custom MCP server. */
+	available: ComputedRef<boolean>;
+	/** Opens the Assistant on a new thread with the server as a tab. */
+	openServer(input: {
+		serverId: string;
+		projectId: string;
+		serverName?: string;
+		prefill?: InstanceAiPrefillPayload;
+	}): Promise<boolean>;
 }
 
 export interface AppAssistantHandoff {

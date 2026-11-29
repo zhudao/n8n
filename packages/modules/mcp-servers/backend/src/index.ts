@@ -1,23 +1,26 @@
-// Export the public API here. Do not export McpServersModule from this file.
-export { CustomMcpServersFlagGate } from './services/custom-mcp-servers-flag-gate';
+// Export the public API here. Do not export McpServersModule or database entities from this file.
 export { McpServersConfig } from './mcp-servers.config';
-export type { McpServerActor, McpServerEventMap } from './mcp-server-events';
-export { McpServer } from './database/entities/mcp-server.entity';
-export { McpServerTool } from './database/entities/mcp-server-tool.entity';
-export { McpServerConnection } from './database/entities/mcp-server-connection.entity';
-export { McpServerBlock } from './database/entities/mcp-server-block.entity';
+export { CustomMcpServersFlagGate } from './services/custom-mcp-servers-flag-gate';
+export { McpServersService } from './services/mcp-servers.service';
 export {
-	McpServerToolAdapters,
+	McpServerToolsService,
+	type McpServerToolCandidatePage,
+	type McpServerToolCandidateQuery,
+} from './services/mcp-server-tools.service';
+export type { McpServerActor, McpServerEventMap } from './utils/mcp-server-events';
+export { McpServerAdapters } from './ports/mcp-server-adapters';
+export {
 	WorkflowToolPort,
 	type WorkflowToolCheck,
 	type WorkflowToolDescription,
 	type WorkflowToolInputSchema,
+	type WorkflowToolInspection,
 	type WorkflowToolListItem,
 	type WorkflowToolRefusal,
 	type WorkflowToolRunOptions,
 	type WorkflowToolRunResult,
 	type WorkflowToolStartedRun,
-} from './tools/workflow-tool-port';
-export { TextDraftPort, type TextDraftResult } from './tools/text-draft-port';
-export { OAuthClientNamePort } from './tools/oauth-client-name-port';
-export { OAuthGrantPort } from './tools/oauth-grant-port';
+} from './ports/workflow-tool.port';
+export { TextDraftPort, type TextDraftResult } from './ports/text-draft.port';
+export { OAuthClientNamePort } from './ports/oauth-client-name.port';
+export { RefreshTokenPort } from './ports/refresh-token.port';

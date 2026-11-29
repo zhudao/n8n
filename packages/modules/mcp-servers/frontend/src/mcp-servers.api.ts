@@ -1,9 +1,15 @@
 import type {
 	CreateMcpServerDto,
+	McpServerBlockResponse,
+	McpServerConnectionsResponse,
 	McpServerDetailResponse,
+	McpServerListItem,
 	McpServerResponse,
+	McpServerShare,
+	McpServerSharePublic,
 	McpServerSlugAvailability,
 	McpServerToolCandidate,
+	McpServerToolDetailResponse,
 	McpServerToolDraftField,
 	McpServerToolDraftResponse,
 	McpServerToolResponse,
@@ -19,7 +25,7 @@ const serverPath = (projectId: string, serverId: string) =>
 export async function listMcpServers(
 	context: IRestApiContext,
 	projectId?: string,
-): Promise<McpServerResponse[]> {
+): Promise<McpServerListItem[]> {
 	const endpoint = projectId ? `/projects/${projectId}/mcp-servers` : '/mcp-servers';
 	return await makeRestApiRequest(context, 'GET', endpoint);
 }
@@ -98,6 +104,19 @@ export async function addWorkflowTools(
 	});
 }
 
+export async function getToolDetail(
+	context: IRestApiContext,
+	projectId: string,
+	serverId: string,
+	toolId: string,
+): Promise<McpServerToolDetailResponse> {
+	return await makeRestApiRequest(
+		context,
+		'GET',
+		`${serverPath(projectId, serverId)}/tools/${toolId}`,
+	);
+}
+
 export async function updateTool(
 	context: IRestApiContext,
 	projectId: string,
@@ -122,18 +141,94 @@ export async function removeTool(
 	await makeRestApiRequest(context, 'DELETE', `${serverPath(projectId, serverId)}/tools/${toolId}`);
 }
 
-/** One model call. Without `field`, the draft writes both fields, as after an add. */
+/**
+ * One model call. Without `field`, the draft writes the name, the description, and the input
+ * descriptions, as after an add. `field: 'inputDescription'` needs `options.inputName`.
+ */
 export async function draftTool(
 	context: IRestApiContext,
 	projectId: string,
 	serverId: string,
 	toolId: string,
 	field?: McpServerToolDraftField,
+	options?: { persist?: boolean; inputName?: string },
 ): Promise<McpServerToolDraftResponse> {
 	return await makeRestApiRequest(
 		context,
 		'POST',
 		`${serverPath(projectId, serverId)}/tools/${toolId}/draft`,
-		field ? { field } : {},
+		{
+			...(field ? { field } : {}),
+			...(options?.inputName !== undefined ? { inputName: options.inputName } : {}),
+			...(options?.persist === false ? { persist: false } : {}),
+		},
+	);
+}
+
+/** The share page for a signed-in person. The tools come only when the person can connect. */
+export async function getMcpServerShare(
+	context: IRestApiContext,
+	slug: string,
+): Promise<McpServerShare> {
+	return await makeRestApiRequest(context, 'GET', `/mcp-servers/share/${encodeURIComponent(slug)}`);
+}
+
+/** The share page with no sign-in. It never has the description or the tools. */
+export async function getMcpServerPublicShare(
+	context: IRestApiContext,
+	slug: string,
+): Promise<McpServerSharePublic> {
+	return await makeRestApiRequest(
+		context,
+		'GET',
+		`/mcp-servers/share/${encodeURIComponent(slug)}/public`,
+	);
+}
+
+/** Each person and client that connected, and the blocked people. */
+export async function listMcpServerConnections(
+	context: IRestApiContext,
+	projectId: string,
+	serverId: string,
+): Promise<McpServerConnectionsResponse> {
+	return await makeRestApiRequest(context, 'GET', `${serverPath(projectId, serverId)}/connections`);
+}
+
+/** All clients of the person lose access at once. */
+export async function blockMcpServerUser(
+	context: IRestApiContext,
+	projectId: string,
+	serverId: string,
+	userId: string,
+): Promise<McpServerBlockResponse> {
+	return await makeRestApiRequest(context, 'POST', `${serverPath(projectId, serverId)}/blocks`, {
+		userId,
+	});
+}
+
+export async function restoreMcpServerUser(
+	context: IRestApiContext,
+	projectId: string,
+	serverId: string,
+	userId: string,
+): Promise<void> {
+	await makeRestApiRequest(
+		context,
+		'DELETE',
+		`${serverPath(projectId, serverId)}/blocks/${userId}`,
+	);
+}
+
+/** Only for a blocked person: deletes their connections and ends the block. */
+export async function removeMcpServerUser(
+	context: IRestApiContext,
+	projectId: string,
+	serverId: string,
+	userId: string,
+): Promise<void> {
+	await makeRestApiRequest(
+		context,
+		'DELETE',
+		`${serverPath(projectId, serverId)}/connections/${userId}`,
 	);
 }

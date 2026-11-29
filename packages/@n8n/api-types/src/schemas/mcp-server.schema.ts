@@ -1,3 +1,4 @@
+import type { Scope } from '@n8n/permissions';
 import { z } from 'zod';
 
 import { projectTypeSchema } from './project.schema';
@@ -14,6 +15,9 @@ export const MCP_SERVER_SLUG_MAX_LENGTH = 64;
 export const MCP_SERVER_DESCRIPTION_MAX_LENGTH = 2000;
 export const MCP_SERVER_TOOL_NAME_MAX_LENGTH = 64;
 export const MCP_SERVER_TOOL_DESCRIPTION_MAX_LENGTH = 2000;
+export const MCP_SERVER_TOOL_INPUT_DESCRIPTION_MAX_LENGTH = 1000;
+/** The most input settings that one tool update can carry. */
+export const MCP_SERVER_TOOL_INPUTS_MAX_COUNT = 200;
 
 export const mcpServerNameSchema = z.string().trim().min(1).max(MCP_SERVER_NAME_MAX_LENGTH);
 
@@ -61,6 +65,19 @@ export const mcpServerToolDescriptionSchema = z
 	.trim()
 	.max(MCP_SERVER_TOOL_DESCRIPTION_MAX_LENGTH);
 
+/** AI clients read the description of an input to choose its value. */
+export const mcpServerToolInputDescriptionSchema = z
+	.string()
+	.trim()
+	.max(MCP_SERVER_TOOL_INPUT_DESCRIPTION_MAX_LENGTH);
+
+/** The settings of one trigger input of a workflow tool. */
+export const mcpServerToolInputSettingsSchema = z.object({
+	description: mcpServerToolInputDescriptionSchema,
+	required: z.boolean(),
+});
+export type McpServerToolInputSettings = z.infer<typeof mcpServerToolInputSettingsSchema>;
+
 export const mcpServerToolKindSchema = z.enum(['workflow', 'node', 'agent', 'skill']);
 export type McpServerToolKind = z.infer<typeof mcpServerToolKindSchema>;
 
@@ -68,8 +85,15 @@ export type McpServerToolKind = z.infer<typeof mcpServerToolKindSchema>;
 export const mcpServerToolDraftSourceSchema = z.enum(['ai', 'defaults', 'edited']);
 export type McpServerToolDraftSource = z.infer<typeof mcpServerToolDraftSourceSchema>;
 
-/** The fields that one "Generate" button writes again. */
-export const mcpServerToolDraftFieldSchema = z.enum(['toolName', 'description']);
+/**
+ * The fields that one "Generate" button writes again. `inputDescription` writes the description
+ * of one trigger input.
+ */
+export const mcpServerToolDraftFieldSchema = z.enum([
+	'toolName',
+	'description',
+	'inputDescription',
+]);
 export type McpServerToolDraftField = z.infer<typeof mcpServerToolDraftFieldSchema>;
 
 /**
@@ -92,10 +116,14 @@ export const mcpServerToolCandidateReasonSchema = z.enum([
 ]);
 export type McpServerToolCandidateReason = z.infer<typeof mcpServerToolCandidateReasonSchema>;
 
-/** Why a tool is broken. A broken tool stays in the list, and a call returns the reason. */
+/**
+ * Why a tool is broken. A broken tool stays in the list, and a call returns the reason.
+ * `moved`: the workflow still exists, but another project owns it now.
+ */
 export const mcpServerToolBrokenReasonSchema = z.enum([
 	...mcpServerWorkflowUnavailableReasonSchema.options,
 	'deleted',
+	'moved',
 ]);
 export type McpServerToolBrokenReason = z.infer<typeof mcpServerToolBrokenReasonSchema>;
 
@@ -124,6 +152,46 @@ export const mcpServerSchema = z.object({
 });
 export type McpServerResponse = z.infer<typeof mcpServerSchema>;
 
+/**
+ * One server in the list, with the number of its items and the number of people with an active
+ * connection. Both are `null` when the user can list the servers of the project but cannot read
+ * them. The items come from the detail route.
+ */
+export const mcpServerListItemSchema = mcpServerSchema.extend({
+	toolCount: z.number().int().nonnegative().nullable(),
+	connectionCount: z.number().int().nonnegative().nullable(),
+});
+export type McpServerListItem = z.infer<typeof mcpServerListItemSchema>;
+
+/**
+ * The share page of a server, for anyone with the link. `projectName` names who can connect: the
+ * team project, or the owner of a personal project. It is `null` for an owner with no name.
+ */
+export const mcpServerSharePublicSchema = z.object({
+	id: z.string().uuid(),
+	slug: mcpServerSlugSchema,
+	name: z.string(),
+	serverUrl: z.string(),
+	projectName: z.string().nullable(),
+	projectType: projectTypeSchema,
+	canConnect: z.literal(false),
+});
+export type McpServerSharePublic = z.infer<typeof mcpServerSharePublicSchema>;
+
+/** The share page for a signed-in person who can connect. Broken tools are not in the list. */
+export const mcpServerShareDetailSchema = mcpServerSharePublicSchema.extend({
+	canConnect: z.literal(true),
+	description: z.string(),
+	tools: z.array(z.object({ toolName: z.string(), description: z.string() })),
+});
+export type McpServerShareDetail = z.infer<typeof mcpServerShareDetailSchema>;
+
+export const mcpServerShareSchema = z.discriminatedUnion('canConnect', [
+	mcpServerSharePublicSchema,
+	mcpServerShareDetailSchema,
+]);
+export type McpServerShare = z.infer<typeof mcpServerShareSchema>;
+
 /** `reserved`: a deleted server used the slug. Its URL never points to another server. */
 export const mcpServerSlugAvailabilitySchema = z.object({
 	available: z.boolean(),
@@ -146,6 +214,41 @@ export const mcpServerToolSchema = z.object({
 });
 export type McpServerToolResponse = z.infer<typeof mcpServerToolSchema>;
 
+export const mcpServerToolFieldTypeSchema = z.enum([
+	'string',
+	'number',
+	'boolean',
+	'array',
+	'object',
+	'any',
+]);
+export type McpServerToolFieldType = z.infer<typeof mcpServerToolFieldTypeSchema>;
+
+export const mcpServerToolFieldSchema = z.object({
+	name: z.string(),
+	type: mcpServerToolFieldTypeSchema,
+});
+export type McpServerToolField = z.infer<typeof mcpServerToolFieldSchema>;
+
+/** One trigger input of a workflow tool, with its settings. Without settings, both are empty. */
+export const mcpServerToolInputFieldSchema = mcpServerToolFieldSchema.extend(
+	mcpServerToolInputSettingsSchema.shape,
+);
+export type McpServerToolInputField = z.infer<typeof mcpServerToolInputFieldSchema>;
+
+/**
+ * Full details for one tool modal: the tool itself, the source name (for example the workflow
+ * name), its declared trigger inputs with their settings, and the output fields of its last
+ * successful execution.
+ * `outputs` is `null` when no readable successful execution exists.
+ */
+export const mcpServerToolDetailSchema = mcpServerToolSchema.extend({
+	sourceName: z.string().nullable(),
+	inputs: z.array(mcpServerToolInputFieldSchema),
+	outputs: z.array(mcpServerToolFieldSchema).nullable(),
+});
+export type McpServerToolDetailResponse = z.infer<typeof mcpServerToolDetailSchema>;
+
 export const mcpServerDetailSchema = mcpServerSchema.extend({
 	tools: z.array(mcpServerToolSchema),
 	/**
@@ -158,11 +261,13 @@ export type McpServerDetailResponse = z.infer<typeof mcpServerDetailSchema>;
 
 /**
  * The answer of a draft call. `not_available`: the n8n Assistant is off or has no model, so the
- * tool keeps its text.
+ * tool keeps its text. `inputDescriptions` has the drafted description of each input, by input
+ * name: every input for the draft after an add, one input for `field: 'inputDescription'`.
  */
 export const mcpServerToolDraftResponseSchema = z.object({
 	status: z.enum(['drafted', 'not_available']),
 	tool: mcpServerToolSchema,
+	inputDescriptions: z.record(z.string()).optional(),
 });
 export type McpServerToolDraftResponse = z.infer<typeof mcpServerToolDraftResponseSchema>;
 
@@ -175,12 +280,14 @@ export const mcpServerToolCandidateSchema = z.object({
 });
 export type McpServerToolCandidate = z.infer<typeof mcpServerToolCandidateSchema>;
 
-const mcpServerPersonSchema = z.object({
+/** A person in the Connections tab. A service account never connects, so every row is a person. */
+export const mcpServerPersonSchema = z.object({
 	userId: z.string().uuid(),
 	firstName: z.string().nullable(),
 	lastName: z.string().nullable(),
 	email: z.string().nullable(),
 });
+export type McpServerPerson = z.infer<typeof mcpServerPersonSchema>;
 
 export const mcpServerConnectionSchema = mcpServerPersonSchema.extend({
 	oauthClientId: z.string(),
@@ -205,3 +312,27 @@ export type McpServerConnectionsResponse = z.infer<typeof mcpServerConnectionsRe
 /** Where a builder action came from. Telemetry and the Assistant tool use it. */
 export const mcpServerActionSourceSchema = z.enum(['ui', 'assistant']);
 export type McpServerActionSource = z.infer<typeof mcpServerActionSourceSchema>;
+
+/**
+ * The project scope of each action on custom MCP servers. The REST routes and the n8n Assistant
+ * both read it here, so they always ask for the same scope.
+ */
+export const MCP_SERVER_ACTION_SCOPES = {
+	list: 'mcpServer:list',
+	create: 'mcpServer:create',
+	read: 'mcpServer:read',
+	update: 'mcpServer:update',
+	delete: 'mcpServer:delete',
+	// The workflow picker and every tool change are a change of the server.
+	toolCandidates: 'mcpServer:update',
+	readTool: 'mcpServer:read',
+	addTools: 'mcpServer:update',
+	updateTool: 'mcpServer:update',
+	draftTool: 'mcpServer:update',
+	removeTool: 'mcpServer:update',
+	listConnections: 'mcpServer:read',
+	// Block, restore access, and remove change who can use the server.
+	blockPerson: 'mcpServer:update',
+	restoreAccess: 'mcpServer:update',
+	removePerson: 'mcpServer:update',
+} as const satisfies Record<string, Scope>;
