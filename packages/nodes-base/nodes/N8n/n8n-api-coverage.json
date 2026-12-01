@@ -355,6 +355,9 @@
 		"POST /promotions/environments/{promotionEnvironmentId}/promote": {
 			"status": "gap"
 		},
+		"GET /promotions/environments/{promotionEnvironmentId}/promote/check": {
+			"status": "gap"
+		},
 		"GET /promotions/projects/{projectId}/changes/{direction}": {
 			"status": "gap"
 		},
@@ -612,6 +615,12 @@
 			"status": "gap"
 		},
 		"PUT /credential-type-policies/scopes/{scopeId}/attachments": {
+			"status": "gap"
+		},
+		"GET /execution-limits/instance": {
+			"status": "gap"
+		},
+		"PUT /execution-limits/instance": {
 			"status": "gap"
 		}
 	}
