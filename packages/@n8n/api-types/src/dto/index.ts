@@ -539,14 +539,12 @@ export {
 	CredentialTypePolicyDocumentPublicDto,
 	CredentialTypePolicyDocumentWriteResultPublicDto,
 	CredentialTypePolicyEffectivePublicDto,
-	CredentialTypePolicyEffectiveWriteResultPublicDto,
 	ListNodeTypePolicyDocumentsQueryDto,
 	PolicyAttachmentsPublicDto,
 	PolicyDocumentListPublicDto,
 	PolicyDocumentPublicDto,
 	PolicyDocumentWriteResultPublicDto,
 	PolicyEffectivePublicDto,
-	PolicyEffectiveWriteResultPublicDto,
 } from './type-availability-policies/node-type-policy-public.dto';
 export {
 	UsersListFilterDto,
@@ -1021,8 +1019,11 @@ export {
 	ExecutionLimitPolicyListDto,
 	ExecutionLimitPolicyPageQueryDto,
 	ExecutionLimitPolicyProjectListDto,
+	ExecutionLimitScopePolicyDto,
+	PutExecutionLimitScopePolicyDto,
 	UnassignExecutionLimitPolicyProjectsQueryDto,
 	UpdateExecutionLimitPolicyDto,
+	toExecutionLimitScopePolicy,
 } from './execution-limits/execution-limit-policy.dto';
 export {
 	InstanceExecutionLimitDto,
@@ -1037,3 +1038,4 @@ export {
 } from './execution-limits/project-execution-limit.dto';
 export { CreateTrustedSourceDto } from './trusted-source/create-trusted-source.dto';
 export { UpdateTrustedSourceDto } from './trusted-source/update-trusted-source.dto';
+export { CreateServiceAccountDto } from './service-accounts/create-service-account.dto';
