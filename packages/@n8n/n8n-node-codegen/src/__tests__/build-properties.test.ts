@@ -1,6 +1,6 @@
 import type { INodeProperties, INodePropertyOptions } from 'n8n-workflow';
 
-import { buildProperties } from '../build-properties';
+import { buildProperties, renderNodeFiles } from '../build-properties';
 import { N8N_NODE_CONFIG } from '../n8n-node.config';
 import type { OperationRow } from '../types';
 import { asDefault, getTag, getWorkflow, parameter, row, workflowId } from './fixtures';
@@ -125,6 +125,25 @@ describe('buildProperties', () => {
 		expect(named(properties, 'userId')?.routing).toEqual({
 			send: { type: 'body', property: 'relations[0].userId' },
 		});
+	});
+
+	it('should send a header field in Options as a request header with the header name', () => {
+		const properties = build(
+			row('createWorkflow', {
+				method: 'POST',
+				parameters: [
+					parameter('idempotencyKey', { location: 'header', property: 'Idempotency-Key' }),
+				],
+			}),
+		);
+
+		expect(named(properties, 'options')?.options).toEqual([
+			expect.objectContaining({
+				name: 'idempotencyKey',
+				type: 'string',
+				routing: { request: { headers: { 'Idempotency-Key': '={{ $value || undefined }}' } } },
+			}),
+		]);
 	});
 
 	it('should send a request body that is not an object as the whole body', () => {
@@ -495,5 +514,27 @@ describe('buildProperties', () => {
 				routing: { send: { type: 'query', property: 'workflowId' } },
 			}),
 		]);
+	});
+});
+
+describe('renderNodeFiles', () => {
+	const files = renderNodeFiles(
+		buildProperties([getTag], N8N_NODE_CONFIG.spec),
+		['agent', 'tag'],
+		'properties.generated.ts',
+	);
+
+	it('should write the entry file and a file for each given resource', () => {
+		expect([...files.keys()]).toEqual([
+			'properties.generated.ts',
+			'agent.generated.ts',
+			'tag.generated.ts',
+		]);
+	});
+
+	it('should write no properties in the file of a resource without operations in the node', () => {
+		expect(files.get('agent.generated.ts')).toBe(
+			"import type { INodeProperties } from 'n8n-workflow';\n\nexport const properties: INodeProperties[] = [];\n",
+		);
 	});
 });
