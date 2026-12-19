@@ -270,7 +270,9 @@ export {
 export {
 	policyViolationSchema,
 	type PolicyViolation,
+	type PolicyViolationManagedBy,
 	POLICY_VIOLATION_KIND,
+	POLICY_VIOLATION_MANAGED_BY,
 	POLICY_VIOLATION_SUBJECT_TYPE,
 } from './schemas/policy-violation.schema';
 export { publicApiUploadedFileSchema } from './schemas/public-api-uploaded-file.schema';
@@ -608,6 +610,7 @@ export {
 	instanceAiAttachmentSchema,
 	instanceAiFileAttachmentSchema,
 	instanceAiNodesAttachmentSchema,
+	instanceAiGatewayActionAttachmentSchema,
 	instanceAiElementAttachmentSchema,
 	base64EncodedSize,
 	exceedsAttachmentSizeLimit,
@@ -815,6 +818,7 @@ export type {
 	InstanceAiTargetResource,
 	InstanceAiFileAttachment,
 	InstanceAiNodesAttachment,
+	InstanceAiGatewayActionAttachment,
 	InstanceAiElementAttachment,
 	InstanceAiResourceAttachment,
 	InstanceAiWorkflowAttachment,
@@ -951,7 +955,10 @@ export type {
 	McpRegistryServerToolResponse,
 	McpRegistryServerResponse,
 } from './schemas/mcp-registry.schema';
-export { mcpRegistryDiscoveryRequestSchema } from './schemas/mcp-registry.schema';
+export {
+	GATEWAY_CREDITS_ADOPTION_NUDGES_FLAG,
+	mcpRegistryDiscoveryRequestSchema,
+} from './schemas/mcp-registry.schema';
 
 export {
 	createInitialState,
@@ -1290,6 +1297,8 @@ export {
 	toolCallRouteSchema,
 	toolCallReasonSchema,
 	toolCallEvidenceSchema,
+	TOOL_CALL_FALLBACK_REASONS,
+	toolCallFallbackReasonSchema,
 	toolCallSimulationSchema,
 	agentChatModeSchema,
 	type AgentChatMode,
@@ -1305,6 +1314,7 @@ export type {
 	ToolCallRoute,
 	ToolCallReason,
 	ToolCallEvidence,
+	ToolCallFallbackReason,
 	ToolCallSimulation,
 	ToolTestability,
 	ToolTestKind,
@@ -1317,4 +1327,4 @@ export type {
 	AgentTestRunCommitResponse,
 } from './schemas/agent-safe-testing.schema';
 
-export type { ExecutionAgentRun } from './execution-agent-run';
+export type { ExecutionAgentRun, ExecutionRunBy } from './execution-agent-run';

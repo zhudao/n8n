@@ -1695,6 +1695,7 @@ describe('TelemetryEventRelay', () => {
 						subject: 'n8n-nodes-base.executeCommand',
 						subjectType: 'nodeType',
 						scope: 'instance',
+						managedBy: 'n8n',
 						matchedRuleId: 'rule-1',
 					},
 				],
@@ -1719,6 +1720,7 @@ describe('TelemetryEventRelay', () => {
 						subject_type: 'nodeType',
 						subject: 'n8n-nodes-base.executeCommand',
 						scope: 'instance',
+						managed_by: 'n8n',
 						matched_rule: true,
 					},
 				],
@@ -1747,6 +1749,7 @@ describe('TelemetryEventRelay', () => {
 						subject: 'n8n-nodes-base.executeCommand',
 						subjectType: 'nodeType',
 						scope: 'instance',
+						managedBy: 'admin',
 						matchedRuleId: 'rule-1',
 					},
 				],
@@ -1814,6 +1817,7 @@ describe('TelemetryEventRelay', () => {
 						subject: 'internal.acme.com',
 						subjectType: 'domain',
 						scope: 'instance',
+						managedBy: 'admin',
 						matchedRuleId: null,
 					},
 				],
@@ -1846,6 +1850,7 @@ describe('TelemetryEventRelay', () => {
 						subject: 'n8n-nodes-base.executeCommand',
 						subjectType: 'nodeType',
 						scope: 'instance',
+						managedBy: 'admin',
 						matchedRuleId: null,
 					},
 				],
@@ -1919,6 +1924,7 @@ describe('TelemetryEventRelay', () => {
 				subject: `n8n-nodes-base.node${index}`,
 				subjectType: 'nodeType',
 				scope: 'instance',
+				managedBy: 'admin' as const,
 				matchedRuleId: null,
 			}));
 
@@ -7618,6 +7624,15 @@ describe('TelemetryEventRelay', () => {
 			expect(telemetry.track).toHaveBeenCalledWith(
 				TELEMETRY_EVENT.TRUSTED_SOURCES.OIDC_TRUSTED_SOURCE_SYNC_FAILED,
 				{ reason: 'discovery_failed', had_source: true, login_enabled: null },
+			);
+		});
+
+		it('should track on `oidc-login-fallback-used` event', () => {
+			eventService.emit('oidc-login-fallback-used', { reason: 'no-holder', stage: 'callback' });
+
+			expect(telemetry.track).toHaveBeenCalledWith(
+				TELEMETRY_EVENT.TRUSTED_SOURCES.OIDC_LOGIN_USED_FALLBACK,
+				{ reason: 'no-holder', stage: 'callback' },
 			);
 		});
 
